@@ -15,7 +15,7 @@ It works with all major operating systems like Linux, Windows, Android, and iOS.
 This page content is related to the build and use of GStreamer in Yocto Project distribution running on an ARM hardware architecture i.e, [Raspberry Pi 3B+](https://static.raspberrypi.org/files/product-briefs/Raspberry-Pi-Model-Bplus-Product-Brief.pdf)
 
 This example deals with:
-* [Yocto Project](https://www.yoctoproject.org/) (hardknott)
+* [Yocto Project](https://www.yoctoproject.org/) (kirkstone)
 * [GStreamer 1.0](https://gstreamer.freedesktop.org/documentation/tutorials/basic/index.html?gi-language=c)
 
 
@@ -25,71 +25,7 @@ This example deals with:
 
 Since we already have a Yocto build environment setup from [Assignment-6](https://github.com/cu-ecen-aeld/assignment-6-MaanasMDK/tree/e3cbb99a15da131f0563ab86f1c287edbde9b2f4), we'll just clone the working Assignment-6 repository locally or continue with the Assignment-6 local repository (if there is no modifications have occurred later Assignment-6)
 
-Clone meta-layers of utility  
-
-`$ git clone — branch hardknott https://github.com/openembedded/meta-openembedded.git`
-
-`$ git clone — branch hardknott https://github.com/openembedded/openembedded-core.git`
-
-`$ git clone — branch hardknott https://github.com/meta-qt5/meta-qt5.git`  
-This adds the meta-layer which supports running Qt cross-platform applications on the device
-
-Note: We can find all the multimedia recipes inside `poky/meta/recipes-multimedia`
-
-### Step 2: Source Poky and the necessary layers to build the GStreamer 
-`$ cd .. `    
-`$ source poky/oe-init-build-env`
-
-
-### Step 3: Modify the content of the 'bblayers.conf' file inside the 'conf' directory  
-
- `vim conf/bblayers.conf`
-
-Modify the content as shown below and replace {PATH} with absolute path to your poky directory  
-
-```
-# POKY_BBLAYERS_CONF_VERSION is increased each time build/conf/bblayers.conf
-# changes incompatibly
-POKY_BBLAYERS_CONF_VERSION = "2"
-
-BBPATH = "${TOPDIR}"
-BBFILES ?= ""
-
-BBLAYERS ?= " \
-  /home/{path}/poky/meta \
-  /home/{path}/poky/meta-poky \
-  /home/{path}/poky/meta-yocto-bsp \
-  /home/{path}/poky/meta-openembedded/meta-oe \
-  /home/{path}/poky/meta-qt5 \
-  /home/{path}/poky/meta-openembedded/meta-multimedia \
-  /home/{path}/poky/meta-openembedded/meta-networking \
-  /home/{path}/poky/meta-openembedded/meta-python \
-  /home/{path}/poky/meta-aesd \
-  "
-```
-
-
-### Step 4: Modify core-image-aesd.bb file inside the /meta-aesd/recipes-aesd-assignments/images directory to specify the features
-
-To add wifi support:   
-`"IMAGE_INSTALL:append = "wpa-supplicant""`
-
-
-
-Add GStreamer-supported packages and plugins required to support GStreamer pipeline elements in the built Yocto Image:
-```
-IMAGE_INSTALL:append = " wireless-regdb-static v4l-utils python3 ntp fbida fbgrab ffmpeg imagemagick 
-                         gstreamer1.0 gstreamer1.0-libav gstreamer1.0-plugins-base 
-                         gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly 
-                         gst-player gstreamer1.0-meta-base gst-examples gstreamer1.0-rtsp-server"
-```
-Set the wireless region to US to 
-`WIRELESS_REGDOM = "US"`
-
-Note: Complete [core-image-aesd.bb](https://github.com/cu-ecen-aeld/final-project-MaanasMDK/blob/main/meta-aesd/recipes-aesd-assignments/images/core-image-aesd.bb) script.    
-
-### Step 5: Modify build.sh to specify the features
-
+### Step 2: Modify build.sh to specify the features
 
 License:
 
@@ -107,10 +43,10 @@ else
 	echo "${LICENCE} already exists in the local.conf file"
 fi
 ```
+**TODO: All PACKAGECONFIG changes here should ideally go in a `.bbappend` on `gstreamer` recipes instead of `local.conf`**
+
 Most of the plugins required for the basic video transmission pipelines are in [gst-plugins-good](https://gstreamer.freedesktop.org/modules/gst-plugins-good.html) and [gst-plugins-ugly](https://gstreamer.freedesktop.org/modules/gst-plugins-ugly.html) package.   
 Read more about plugins [here](https://gstreamer.freedesktop.org/modules/).
-
-
 
 If any plugins are missing from the packages we installed above.   
 The individual plugins can be installed as below.   
@@ -157,49 +93,13 @@ else
 fi
 
 ```
-
-To add meta open embedded layer to the build. Since we are using multimedia and other such supported sub-layers from meta openembedded. We need to add these layers to the build.   
-```
-#Add meta-oe from openembedded
-bitbake-layers show-layers | grep "meta-oe" > /dev/null
-layer_oe_info=$?
-
-if [ $layer_oe_info -ne 0 ];then
-	echo "Adding meta-oe layer"
-	bitbake-layers add-layer ../meta-openembedded/meta-oe
-else
-	echo "meta-oe layer already exists"
-fi
-```
-
-To add a meta networking layer to the build.
-```
-#Add meta-networking from openembedded
-bitbake-layers show-layers | grep "meta-networking" > /dev/null
-layer_networking_info=$?
-
-if [ $layer_networking_info -ne 0 ];then
-	echo "Adding meta-networking layer"
-	bitbake-layers add-layer ../meta-openembedded/meta-networking
-else
-	echo "meta-networking layer already exists"
-fi
-```
-
 Note: Complete [build.sh](https://github.com/cu-ecen-aeld/final-project-MaanasMDK/blob/main/build.sh) script.    
 
 Yocto will look for these packages in the meta-layers specified in bblayer.conf and perform several tasks upon them, in the end, adding these as ready to use in the Yocto Image.
 
-### Step 5: Build the Yocto Image 
+### Step 3: Build and deploy
 
-Run the build script to build the Yocto Image  
-`./build.sh`
-
-### Step 6: Deploy the Image file to the micro SD card
-
-Copy the Yocto .rootfs.rpi-sdimg image file locally and deploy the image to the micro SD card
-
-Use any imager software for the same. Example:[Raspberry Pi Imager](https://www.raspberrypi.com/software/)
+Refer to build/deploy instructions at https://github.com/cu-ecen-aeld/yocto-assignments-base/wiki/Build-basic-YOCTO-image-for-RaspberryPi
 
 ## Test GStreamer
 
@@ -256,7 +156,7 @@ Client:
 
 The JPEG encoding is used for this application since it's faster and gives better performance in terms of buffer dropping. 
 
-For more info click [here](https://gstconf.ubicast.tv/protected/videos/v12561a512c11v03u9ecu2rilqcjcr/attachments/gstconf_2016_an_overview_of_video_encoding_benchmarks_with_gstreamer.pdf)
+For more info see [this link](https://gstconf.ubicast.tv/protected/videos/v12561a512c11v03u9ecu2rilqcjcr/attachments/gstconf_2016_an_overview_of_video_encoding_benchmarks_with_gstreamer.pdf)
 
 [Read more about application development](https://gstreamer.freedesktop.org/documentation/application-development/index.html?gi-language=c)
 ## Further reading 
